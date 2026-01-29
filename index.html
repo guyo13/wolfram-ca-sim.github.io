@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wolfram Elementary Cellular Automata</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom scrollbar for the canvas container */
+        .canvas-scroll::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .canvas-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .canvas-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .canvas-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-col md:flex-row items-center justify-between shrink-0 z-10 shadow-sm gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800">Wolfram Automata</h1>
+            <p class="text-xs text-slate-500">Elementary Cellular Automata Visualizer</p>
+        </div>
+        
+        <div class="flex flex-wrap items-center gap-3">
+             <button onclick="presetRule(30)" class="px-3 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded transition">Rule 30</button>
+             <button onclick="presetRule(90)" class="px-3 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded transition">Rule 90</button>
+             <button onclick="presetRule(110)" class="px-3 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded transition">Rule 110</button>
+             <button onclick="presetRule(184)" class="px-3 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded transition">Rule 184</button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar / Controls -->
+        <aside class="w-full md:w-80 bg-white border-r border-slate-200 overflow-y-auto p-6 flex flex-col gap-6 shrink-0 shadow-lg md:shadow-none z-10">
+            
+            <!-- Parameters -->
+            <div class="space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Parameters</h2>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Rule (0-255)</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="ruleInput" min="0" max="255" value="30" class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div class="w-12 h-full flex items-center justify-center bg-slate-100 border border-slate-300 rounded text-sm font-mono" id="ruleBinaryDisplay">
+                            00011110
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Width (Cells)</label>
+                        <input type="number" id="widthInput" value="100" min="10" max="2000" class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Height (Rows)</label>
+                        <input type="number" id="heightInput" value="100" min="10" max="5000" class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Cell Size (px)</label>
+                    <input type="range" id="scaleInput" min="1" max="10" value="4" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-xs text-slate-400">
+                        <span>1px</span>
+                        <span>10px</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-100">
+
+            <!-- Initial State Config -->
+            <div class="space-y-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Initial State</h2>
+                
+                <div class="flex flex-col gap-2">
+                    <button onclick="setInitialState('center')" class="w-full py-2 px-3 text-sm border border-slate-300 rounded hover:bg-slate-50 text-left flex items-center gap-2">
+                        <span class="w-4 h-4 rounded-full border border-slate-300 flex items-center justify-center bg-slate-800"></span>
+                        Single Point (Center)
+                    </button>
+                    <button onclick="setInitialState('random')" class="w-full py-2 px-3 text-sm border border-slate-300 rounded hover:bg-slate-50 text-left flex items-center gap-2">
+                        <div class="flex gap-0.5"><div class="w-1 h-1 bg-black"></div><div class="w-1 h-1 bg-slate-300"></div><div class="w-1 h-1 bg-black"></div></div>
+                        Random Noise
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Custom Bitstring</label>
+                    <textarea id="customBitstring" placeholder="10101..." class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded h-20 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <p class="text-[10px] text-slate-400 mt-1">Leave empty to use preset selections.</p>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-4">
+                <button onclick="runSimulation()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded shadow transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                    </svg>
+                    Simulate
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Visualization Area -->
+        <main class="flex-1 flex flex-col min-w-0 bg-slate-50 relative">
+            
+            <!-- Truth Table Visualization -->
+            <div class="bg-white border-b border-slate-200 p-4 shrink-0 shadow-sm z-10 overflow-x-auto">
+                <div class="max-w-4xl mx-auto">
+                    <h3 class="text-xs font-semibold text-slate-500 uppercase mb-3 text-center">Truth Table for Rule <span id="truthRuleNum">30</span></h3>
+                    <div class="flex justify-center gap-2 md:gap-4 min-w-max pb-2" id="truthTableContainer">
+                        <!-- Truth table items generated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 overflow-auto canvas-scroll relative flex items-start justify-center p-4 bg-slate-50">
+                <canvas id="caCanvas" class="bg-white shadow-lg image-rendering-pixelated"></canvas>
+            </div>
+            
+            <!-- Floating Info -->
+            <div class="absolute bottom-4 right-4 bg-white/90 backdrop-blur border border-slate-200 p-2 rounded shadow text-xs text-slate-500 pointer-events-none">
+                <span id="statsDimensions">100x100</span> • Generation <span id="statsGen">0</span>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvas = document.getElementById('caCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        
+        const inputs = {
+            rule: document.getElementById('ruleInput'),
+            width: document.getElementById('widthInput'),
+            height: document.getElementById('heightInput'),
+            scale: document.getElementById('scaleInput'),
+            custom: document.getElementById('customBitstring'),
+            ruleBinary: document.getElementById('ruleBinaryDisplay'),
+            truthRuleNum: document.getElementById('truthRuleNum'),
+            statsDim: document.getElementById('statsDimensions'),
+            statsGen: document.getElementById('statsGen')
+        };
+
+        const truthTableContainer = document.getElementById('truthTableContainer');
+
+        let currentRule = 30;
+        let scale = 4;
+        let width = 100;
+        let height = 100;
+        let grid = [];
+
+        // Initialization
+        window.onload = () => {
+            updateTruthTable();
+            runSimulation();
+        };
+
+        // Event Listeners
+        inputs.rule.addEventListener('input', (e) => {
+            let val = parseInt(e.target.value);
+            if (isNaN(val)) val = 0;
+            if (val < 0) val = 0;
+            if (val > 255) val = 255;
+            currentRule = val;
+            updateTruthTable();
+        });
+
+        inputs.scale.addEventListener('input', (e) => {
+            scale = parseInt(e.target.value);
+            runSimulation();
+        });
+
+        // Helper to set preset rules
+        function presetRule(r) {
+            inputs.rule.value = r;
+            currentRule = r;
+            updateTruthTable();
+            runSimulation();
+        }
+
+        // Helper to set initial state text
+        function setInitialState(type) {
+            const w = parseInt(inputs.width.value);
+            let str = "";
+            if (type === 'center') {
+                for (let i = 0; i < w; i++) {
+                    str += (i === Math.floor(w/2)) ? "1" : "0";
+                }
+            } else if (type === 'random') {
+                for (let i = 0; i < w; i++) {
+                    str += Math.random() > 0.5 ? "1" : "0";
+                }
+            }
+            inputs.custom.value = str;
+        }
+
+        // Truth Table Logic
+        function updateTruthTable() {
+            // Update UI Labels
+            inputs.truthRuleNum.innerText = currentRule;
+            
+            // Convert rule to binary string (8 bits)
+            const binaryString = currentRule.toString(2).padStart(8, '0');
+            inputs.ruleBinary.innerText = binaryString;
+
+            truthTableContainer.innerHTML = '';
+
+            // The neighborhoods are 111, 110, 101, ... 000 (7 to 0)
+            // The binary string corresponds to these indices.
+            // e.g. Rule 30 = 00011110
+            // index 7 (111) -> 0
+            // index 6 (110) -> 0
+            // index 5 (101) -> 0
+            // index 4 (100) -> 1 ...
+            
+            for (let i = 7; i >= 0; i--) {
+                const pattern = i.toString(2).padStart(3, '0');
+                const resultBit = binaryString[7 - i]; // Binary string index 0 is high bit (7)
+
+                const item = document.createElement('div');
+                item.className = "flex flex-col items-center gap-1 p-1";
+                
+                // Draw the 3-cell pattern
+                const patternHTML = `
+                    <div class="flex border border-slate-300">
+                        <div class="w-3 h-3 ${pattern[0] === '1' ? 'bg-slate-800' : 'bg-white'}"></div>
+                        <div class="w-3 h-3 ${pattern[1] === '1' ? 'bg-slate-800' : 'bg-white'}"></div>
+                        <div class="w-3 h-3 ${pattern[2] === '1' ? 'bg-slate-800' : 'bg-white'}"></div>
+                    </div>
+                `;
+
+                // Arrow
+                const arrowHTML = `<div class="text-[10px] text-slate-400">▼</div>`;
+
+                // Result
+                const resultHTML = `
+                    <div class="border border-slate-300">
+                        <div class="w-3 h-3 ${resultBit === '1' ? 'bg-blue-600' : 'bg-white'}"></div>
+                    </div>
+                `;
+
+                const labelHTML = `<div class="text-[9px] font-mono text-slate-400 mt-0.5">${pattern}</div>`;
+
+                item.innerHTML = patternHTML + arrowHTML + resultHTML + labelHTML;
+                truthTableContainer.appendChild(item);
+            }
+        }
+
+        // Simulation Logic
+        function runSimulation() {
+            // 1. Get Inputs
+            width = parseInt(inputs.width.value) || 100;
+            height = parseInt(inputs.height.value) || 100;
+            scale = parseInt(inputs.scale.value) || 4;
+            const customState = inputs.custom.value.trim();
+
+            // 2. Setup Canvas
+            canvas.width = width * scale;
+            canvas.height = height * scale;
+            
+            // Fill white background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 3. Initialize First Row
+            let currentRow = new Uint8Array(width);
+            
+            if (customState.length > 0) {
+                // Use custom string, truncate or pad if necessary
+                for (let i = 0; i < width; i++) {
+                    if (i < customState.length) {
+                        currentRow[i] = customState[i] === '1' ? 1 : 0;
+                    } else {
+                        currentRow[i] = 0; // Pad with 0
+                    }
+                }
+            } else {
+                // Default: Single 1 in the center
+                // If user hasn't touched the custom field, we default to center point usually
+                // But let's check if the field is strictly empty
+                currentRow.fill(0);
+                currentRow[Math.floor(width / 2)] = 1;
+            }
+
+            // Update stats
+            inputs.statsDim.innerText = `${width}x${height}`;
+
+            // 4. Run Loop
+            // Optimization: Get rule bits array for fast lookup
+            const ruleBin = currentRule.toString(2).padStart(8, '0');
+            const ruleSet = new Uint8Array(8);
+            for(let i=0; i<8; i++) {
+                ruleSet[i] = parseInt(ruleBin[7-i]);
+            }
+
+            // Draw first row
+            drawRow(currentRow, 0);
+
+            let nextRow = new Uint8Array(width);
+
+            for (let y = 1; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    // Periodic Boundary Conditions (Wrap around)
+                    const left = x === 0 ? currentRow[width - 1] : currentRow[x - 1];
+                    const center = currentRow[x];
+                    const right = x === width - 1 ? currentRow[0] : currentRow[x + 1];
+
+                    // Determine pattern index (0-7)
+                    const pattern = (left << 2) | (center << 1) | right;
+                    
+                    // Apply rule
+                    nextRow[x] = ruleSet[pattern];
+                }
+
+                drawRow(nextRow, y);
+
+                // Swap arrays for next iteration
+                // We copy nextRow to currentRow for the next loop. 
+                // Using .set is faster than creating new arrays.
+                currentRow.set(nextRow);
+            }
+
+            inputs.statsGen.innerText = height;
+        }
+
+        function drawRow(row, y) {
+            const yPos = y * scale;
+            
+            // Batch fill is faster, but for simple pixel art rects are fine
+            // We only draw black pixels
+            ctx.fillStyle = '#0f172a'; // Slate-900
+
+            for (let x = 0; x < width; x++) {
+                if (row[x] === 1) {
+                    ctx.fillRect(x * scale, yPos, scale, scale);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
